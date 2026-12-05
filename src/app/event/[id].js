@@ -3,45 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useCampus } from "../../context/CampusContext";
 
-const eventDetails = {
-  1: {
-    history:
-      "Hosted annually at PUCIT since 2012, the ACM Speed Programming Challenge is the department's flagship competitive coding tradition, preparing students for regional ICPC qualifiers.",
-    goals:
-      "Sharpen algorithmic thinking, optimize time and space complexity under strict 3-hour pressure, and build teamwork across C++, Python, and Java problem sets.",
-    requirements:
-      "Open to teams of 1–3 BSSE, BSCS, and BSIT students. Bring your valid PUCIT student ID card; lab workstations and compilers are provided on-site.",
-  },
-  2: {
-    history:
-      "Organized by the IEEE PUCIT Student Branch, this hands-on engineering series connects theoretical classroom coursework with practical hardware, IoT, and modern software architectures.",
-    goals:
-      "Walk away with a working prototype, learn industry debugging workflows, and connect directly with senior mentors and visiting tech leads.",
-    requirements:
-      "Open to all semesters with zero prior hardware experience required. Bring a charged laptop with VS Code installed and your university registration card.",
-  },
-  3: {
-    history:
-      "EMS has curated PUCIT's signature cultural evenings and welcome ceremonies for over a decade, bringing faculty, alumni, and students from both Old and New Campuses together.",
-    goals:
-      "Celebrate semester milestones, foster cross-batch networking beyond lecture halls, and enjoy live student performances, trivia, and a full dinner.",
-    requirements:
-      "Exclusive to enrolled PUCIT students and invited alumni. Digital pass verification and original university ID card are mandatory at the venue gate.",
-  },
-  4: {
-    history:
-      "Launched by PUCIT's information security enthusiasts, the CyberSec CTF simulates real-world defensive and offensive security scenarios in a safe sandboxed environment.",
-    goals:
-      "Master foundational web exploitation, reverse engineering, cryptography, and binary analysis while competing on a live real-time leaderboard.",
-    requirements:
-      "Open to solo participants or duos from any semester. Bring a laptop capable of running Kali Linux or a browser-based terminal environment.",
-  },
-};
-
 export default function Detail() {
-  const { id, title, society, date, time, venue } = useLocalSearchParams();
-  const eventDetail = eventDetails[id] || {};
-  const { passes, addPass } = useCampus();
+  const { id, title, society, date, time, venue, history, goals, requirements } =
+    useLocalSearchParams();
+  const { passes, addPass, deleteEvent, user } = useCampus();
+
+  const isOrganizer = user?.role === "Organizer";
+  const isOwner =
+    isOrganizer &&
+    (society || "").toLowerCase() === (user?.rollNo || "").toLowerCase();
 
   const claimedPass = passes.find((item) => item.id === id);
   const isClaimed = Boolean(claimedPass);
@@ -50,6 +20,11 @@ export default function Detail() {
     if (!isClaimed) {
       addPass({ id, title, society, date, time, venue });
     }
+  }
+
+  function handleDeleteEvent() {
+    deleteEvent(id);
+    router.back();
   }
 
   return (
@@ -76,33 +51,47 @@ export default function Detail() {
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionHeading}>About & History</Text>
-          <Text style={styles.sectionBody}>{eventDetail.history}</Text>
+          <Text style={styles.sectionBody}>
+            {history || "No history provided for this event."}
+          </Text>
         </View>
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionHeading}>Goals</Text>
-          <Text style={styles.sectionBody}>{eventDetail.goals}</Text>
+          <Text style={styles.sectionBody}>
+            {goals || "No specific goals listed for this event."}
+          </Text>
         </View>
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionHeading}>Requirements</Text>
-          <Text style={styles.sectionBody}>{eventDetail.requirements}</Text>
+          <Text style={styles.sectionBody}>
+            {requirements || "Open to all registered PUCIT students."}
+          </Text>
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Pressable
-          style={[styles.passButton, isClaimed && styles.claimedButton]}
-          onPress={handleClaimPass}
-          disabled={isClaimed}
-        >
-          <Text style={styles.passButtonText}>
-            {isClaimed
-              ? "Pass Claimed ✓ (" + claimedPass?.passId + ")"
-              : "Get Pass"}
-          </Text>
-        </Pressable>
-      </View>
+      {isOwner ? (
+        <View style={styles.footer}>
+          <Pressable style={styles.deleteButton} onPress={handleDeleteEvent}>
+            <Text style={styles.deleteButtonText}>Delete Event</Text>
+          </Pressable>
+        </View>
+      ) : !isOrganizer ? (
+        <View style={styles.footer}>
+          <Pressable
+            style={[styles.passButton, isClaimed && styles.claimedButton]}
+            onPress={handleClaimPass}
+            disabled={isClaimed}
+          >
+            <Text style={styles.passButtonText}>
+              {isClaimed
+                ? "Pass Claimed ✓ (" + claimedPass?.passId + ")"
+                : "Get Pass"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -199,6 +188,19 @@ const styles = StyleSheet.create({
   },
   passButtonText: {
     color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  deleteButton: {
+    backgroundColor: "#111625",
+    paddingVertical: 15,
+    borderRadius: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#F87171",
+  },
+  deleteButtonText: {
+    color: "#F87171",
     fontSize: 16,
     fontWeight: "700",
   },

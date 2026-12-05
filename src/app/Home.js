@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   FlatList,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,53 +13,27 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useCampus } from "../context/CampusContext";
 
-const events = [
-  {
-    id: "1",
-    title: "ACM Speed Programming Contest",
-    society: "ACM",
-    date: "15-06-2026",
-    time: "12:00 PM",
-    venue: "New Seminar Hall Old Campus PUCIT",
-  },
-  {
-    id: "2",
-    title: "IEEE Robotics Workshop",
-    society: "IEEE",
-    date: "09-11-2026",
-    time: "09:00 AM",
-    venue: "New Campus PUCIT",
-  },
-  {
-    id: "3",
-    title: "EMS Annual Welcome Dinner",
-    society: "EMS",
-    date: "29-11-2026",
-    time: "07:00 PM",
-    venue: "Old Campus PUCIT",
-  },
-  {
-    id: "4",
-    title: "CyberSec CTF Qualifier",
-    society: "CyberSec",
-    date: "12-12-2026",
-    time: "01:00 PM",
-    venue: "New Campus PUCIT",
-  },
-];
-
 export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectionState, setSelectionState] = useState("All");
   const data = ["All", "ACM", "IEEE", "EMS", "CyberSec"];
+  const { user, passes, logoutUser, events } = useCampus();
+  const isOrganizer = user?.role === "Organizer";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [viewAllCampus, setViewAllCampus] = useState(false);
 
-  const { user, passes, logoutUser } = useCampus();
+  const filteredEvents = events.filter((x) => {
+    const matchesSociety =
+      isOrganizer && !viewAllCampus
+        ? x.society.toLowerCase() === (user?.rollNo || "").toLowerCase()
+        : selectionState === "All" || x.society === selectionState;
 
-  const filteredEvents = events.filter(
-    (x) =>
-      (selectionState === "All" || x.society === selectionState) &&
-      x.title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    const matchesSearch = x.title
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+
+    return matchesSociety && matchesSearch;
+  });
 
   function handleLogout() {
     logoutUser();
@@ -69,6 +44,9 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.topBar}>
+          <Pressable style={styles.menuBtn} onPress={() => setMenuOpen(true)}>
+            <Text style={styles.menuBtnText}>☰</Text>
+          </Pressable>
           <View style={styles.userInfo}>
             <Text style={styles.greeting}>
               {"Welcome, " + (user?.name || "Student")}
@@ -81,11 +59,23 @@ export default function App() {
           </View>
 
           <View style={styles.headerActions}>
-            <Pressable style={styles.passesBadge}>
-              <Text style={styles.passesBadgeText}>
-                {"My Passes (" + passes.length + ")"}
-              </Text>
-            </Pressable>
+            {!isOrganizer ? (
+              <Pressable
+                style={styles.passesBadge}
+                onPress={() => router.push("/passes")}
+              >
+                <Text style={styles.passesBadgeText}>
+                  {"My Passes (" + passes.length + ")"}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                style={styles.passesBadge}
+                onPress={() => router.push("/create-event")}
+              >
+                <Text style={styles.passesBadgeText}>+ Add Event</Text>
+              </Pressable>
+            )}
 
             <Pressable style={styles.logoutBtn} onPress={handleLogout}>
               <Text style={styles.logoutBtnText}>Sign Out</Text>
@@ -94,7 +84,11 @@ export default function App() {
         </View>
 
         <Text style={styles.appTitle}>CampusPulse</Text>
-        <Text style={styles.subtitle}>Society Events & Digital Passes</Text>
+        <Text style={styles.subtitle}>
+          {isOrganizer
+            ? "Society Management Portal • " + (user?.rollNo || "PUCIT")
+            : "Society Events & Digital Passes"}
+        </Text>
       </View>
 
       <View style={styles.searchWrapper}>
@@ -112,26 +106,28 @@ export default function App() {
         )}
       </View>
 
-      <View style={styles.chipWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {data.map((x) => (
-            <Pressable
-              key={x}
-              onPress={() => setSelectionState(x)}
-              style={[styles.chip, x === selectionState && styles.activeChip]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  x === selectionState && styles.activeChipText,
-                ]}
+      {(!isOrganizer || viewAllCampus) && (
+        <View style={styles.chipWrapper}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {data.map((x) => (
+              <Pressable
+                key={x}
+                onPress={() => setSelectionState(x)}
+                style={[styles.chip, x === selectionState && styles.activeChip]}
               >
-                {x}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
+                <Text
+                  style={[
+                    styles.chipText,
+                    x === selectionState && styles.activeChipText,
+                  ]}
+                >
+                  {x}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       <FlatList
         data={filteredEvents}
@@ -158,6 +154,134 @@ export default function App() {
           </Pressable>
         )}
       />
+
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuOpen(false)}
+      >
+        <View style={styles.drawerOverlay}>
+          <View style={styles.drawerPanel}>
+            <View>
+              <View style={styles.drawerProfile}>
+                <View style={styles.avatarCircle}>
+                  <Text style={styles.avatarText}>
+                    {(user?.name || "U")[0].toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={styles.drawerName}>
+                  {user?.name || "PUCIT Member"}
+                </Text>
+                <Text style={styles.drawerRoll}>
+                  {user?.rollNo || "Guest"}
+                </Text>
+                <View
+                  style={[
+                    styles.roleBadge,
+                    isOrganizer ? styles.organizerBadge : styles.studentBadge,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.roleBadgeText,
+                      isOrganizer
+                        ? styles.organizerBadgeText
+                        : styles.studentBadgeText,
+                    ]}
+                  >
+                    {user?.role || "Student"}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.drawerDivider} />
+
+              {isOrganizer ? (
+                <View style={styles.drawerNav}>
+                  <Pressable
+                    style={[
+                      styles.drawerItem,
+                      !viewAllCampus && styles.drawerItemActive,
+                    ]}
+                    onPress={() => {
+                      setViewAllCampus(false);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Text style={styles.drawerItemText}>
+                      {"My Society (" + (user?.rollNo || "Society") + ")"}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={[
+                      styles.drawerItem,
+                      viewAllCampus && styles.drawerItemActive,
+                    ]}
+                    onPress={() => {
+                      setViewAllCampus(true);
+                      setSelectionState("All");
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Text style={styles.drawerItemText}>All Campus Events</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      router.push("/create-event");
+                    }}
+                  >
+                    <Text style={styles.drawerAddText}>+ Publish New Event</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.drawerNav}>
+                  <Pressable
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setSelectionState("All");
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Text style={styles.drawerItemText}>Campus Event Feed</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      router.push("/passes");
+                    }}
+                  >
+                    <Text style={styles.drawerItemText}>
+                      {"My Digital Passes (" + passes.length + ")"}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
+            <Pressable
+              style={styles.drawerLogoutBtn}
+              onPress={() => {
+                setMenuOpen(false);
+                handleLogout();
+              }}
+            >
+              <Text style={styles.drawerLogoutText}>Sign Out</Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            style={styles.drawerBackdrop}
+            onPress={() => setMenuOpen(false)}
+          />
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -178,6 +302,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
     gap: 8,
+  },
+  menuBtn: {
+    backgroundColor: "#111625",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#1F2942",
+  },
+  menuBtnText: {
+    color: "#F1F5F9",
+    fontSize: 16,
+    fontWeight: "700",
   },
   userInfo: {
     flex: 1,
@@ -324,5 +461,118 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 15,
     color: "#94A3B8",
+  },
+  drawerOverlay: {
+    flex: 1,
+    flexDirection: "row",
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+  },
+  drawerPanel: {
+    width: "76%",
+    backgroundColor: "#111625",
+    padding: 20,
+    paddingTop: 48,
+    justifyContent: "space-between",
+    borderRightWidth: 1,
+    borderRightColor: "#1F2942",
+  },
+  drawerBackdrop: {
+    flex: 1,
+  },
+  drawerProfile: {
+    alignItems: "flex-start",
+  },
+  avatarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#161D2F",
+    borderWidth: 1,
+    borderColor: "#38BDF8",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  avatarText: {
+    color: "#38BDF8",
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  drawerName: {
+    color: "#F1F5F9",
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  drawerRoll: {
+    color: "#94A3B8",
+    fontSize: 13,
+    marginTop: 2,
+  },
+  roleBadge: {
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  studentBadge: {
+    backgroundColor: "#161D2F",
+    borderColor: "#38BDF8",
+  },
+  organizerBadge: {
+    backgroundColor: "#064E3B",
+    borderColor: "#34D399",
+  },
+  roleBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  studentBadgeText: {
+    color: "#38BDF8",
+  },
+  organizerBadgeText: {
+    color: "#34D399",
+  },
+  drawerDivider: {
+    height: 1,
+    backgroundColor: "#1F2942",
+    marginVertical: 20,
+  },
+  drawerNav: {
+    gap: 10,
+  },
+  drawerItem: {
+    backgroundColor: "#161D2F",
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#1F2942",
+  },
+  drawerItemActive: {
+    borderColor: "#38BDF8",
+  },
+  drawerItemText: {
+    color: "#F1F5F9",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  drawerAddText: {
+    color: "#34D399",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  drawerLogoutBtn: {
+    backgroundColor: "#161D2F",
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#1F2942",
+    alignItems: "center",
+  },
+  drawerLogoutText: {
+    color: "#F87171",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });
