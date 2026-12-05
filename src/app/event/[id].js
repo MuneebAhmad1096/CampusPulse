@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useCampus } from "../../context/CampusContext";
 
 const eventDetails = {
   1: {
@@ -40,6 +41,16 @@ const eventDetails = {
 export default function Detail() {
   const { id, title, society, date, time, venue } = useLocalSearchParams();
   const eventDetail = eventDetails[id] || {};
+  const { passes, addPass } = useCampus();
+
+  const claimedPass = passes.find((item) => item.id === id);
+  const isClaimed = Boolean(claimedPass);
+
+  function handleClaimPass() {
+    if (!isClaimed) {
+      addPass({ id, title, society, date, time, venue });
+    }
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -80,8 +91,16 @@ export default function Detail() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable style={styles.passButton}>
-          <Text style={styles.passButtonText}>Get Pass</Text>
+        <Pressable
+          style={[styles.passButton, isClaimed && styles.claimedButton]}
+          onPress={handleClaimPass}
+          disabled={isClaimed}
+        >
+          <Text style={styles.passButtonText}>
+            {isClaimed
+              ? "Pass Claimed ✓ (" + claimedPass?.passId + ")"
+              : "Get Pass"}
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -174,6 +193,9 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     borderRadius: 12,
     alignItems: "center",
+  },
+  claimedButton: {
+    backgroundColor: "#059669",
   },
   passButtonText: {
     color: "#FFFFFF",

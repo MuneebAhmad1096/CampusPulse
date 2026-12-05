@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useCampus } from "../context/CampusContext";
 
 const events = [
   {
@@ -51,16 +52,47 @@ export default function App() {
   const [selectionState, setSelectionState] = useState("All");
   const data = ["All", "ACM", "IEEE", "EMS", "CyberSec"];
 
+  const { user, passes, logoutUser } = useCampus();
+
   const filteredEvents = events.filter(
     (x) =>
       (selectionState === "All" || x.society === selectionState) &&
-      x.title.toLowerCase().includes(searchQuery.toLowerCase()),
+      x.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  function handleLogout() {
+    logoutUser();
+    router.replace("/");
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.greeting}>Welcome! Muneeb</Text>
+        <View style={styles.topBar}>
+          <View style={styles.userInfo}>
+            <Text style={styles.greeting}>
+              {"Welcome, " + (user?.name || "Student")}
+            </Text>
+            {user ? (
+              <Text style={styles.userMeta}>
+                {user.rollNo + " • " + user.role}
+              </Text>
+            ) : null}
+          </View>
+
+          <View style={styles.headerActions}>
+            <Pressable style={styles.passesBadge}>
+              <Text style={styles.passesBadgeText}>
+                {"My Passes (" + passes.length + ")"}
+              </Text>
+            </Pressable>
+
+            <Pressable style={styles.logoutBtn} onPress={handleLogout}>
+              <Text style={styles.logoutBtnText}>Sign Out</Text>
+            </Pressable>
+          </View>
+        </View>
+
         <Text style={styles.appTitle}>CampusPulse</Text>
         <Text style={styles.subtitle}>Society Events & Digital Passes</Text>
       </View>
@@ -117,16 +149,15 @@ export default function App() {
               router.push({ pathname: "/event/[id]", params: item })
             }
           >
-            <Text style={styles.cardSociety}> {item.society}</Text>
-            <Text style={styles.cardTitle}> {item.title}</Text>
+            <Text style={styles.cardSociety}>{item.society}</Text>
+            <Text style={styles.cardTitle}>{item.title}</Text>
             <Text style={styles.cardMeta}>
-              {" "}
-              {item.date} {item.time}
+              {item.date} • {item.time}
             </Text>
-            <Text style={styles.cardVenue}> {item.venue}</Text>
+            <Text style={styles.cardVenue}>{item.venue}</Text>
           </Pressable>
         )}
-      ></FlatList>
+      />
     </SafeAreaView>
   );
 }
@@ -141,12 +172,58 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
   },
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+    gap: 8,
+  },
+  userInfo: {
+    flex: 1,
+  },
   greeting: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 14,
+    fontWeight: "700",
     color: "#38BDF8",
-    marginBottom: 4,
     letterSpacing: 0.3,
+  },
+  userMeta: {
+    fontSize: 12,
+    color: "#94A3B8",
+    marginTop: 2,
+    fontWeight: "500",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  passesBadge: {
+    backgroundColor: "#161D2F",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#38BDF8",
+  },
+  passesBadgeText: {
+    color: "#38BDF8",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  logoutBtn: {
+    backgroundColor: "#111625",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#1F2942",
+  },
+  logoutBtnText: {
+    color: "#F87171",
+    fontSize: 12,
+    fontWeight: "600",
   },
   appTitle: {
     fontSize: 28,
