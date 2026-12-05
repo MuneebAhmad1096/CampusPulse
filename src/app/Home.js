@@ -64,6 +64,7 @@ export default function App() {
         <Text style={styles.appTitle}>CampusPulse</Text>
         <Text style={styles.subtitle}>Society Events & Digital Passes</Text>
       </View>
+
       <View style={styles.searchWrapper}>
         <TextInput
           style={styles.searchInput}
@@ -78,6 +79,7 @@ export default function App() {
           </Pressable>
         )}
       </View>
+
       <View style={styles.chipWrapper}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {data.map((x) => (
@@ -98,6 +100,7 @@ export default function App() {
           ))}
         </ScrollView>
       </View>
+
       <FlatList
         data={filteredEvents}
         keyExtractor={(item) => item.id}
