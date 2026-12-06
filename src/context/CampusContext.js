@@ -93,6 +93,10 @@ export default function CampusProvider({ children }) {
     setEvents((prev) => prev.filter((x) => x.id !== id));
   }
 
+  function removePass(id) {
+  setPasses((prev) => prev.filter((item) => item.id !== id));
+}
+
   return (
     <CampusContext.Provider
       value={{
@@ -104,6 +108,7 @@ export default function CampusProvider({ children }) {
         addPass,
         addEvent,
         deleteEvent,
+        removePass,
       }}
     >
       {children}
