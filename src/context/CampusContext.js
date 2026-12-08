@@ -89,9 +89,19 @@ export default function CampusProvider({ children }) {
     setEvents((prev) => [dummyEvent, ...prev]);
   }
 
-  function deleteEvent(id) {
-    setEvents((prev) => prev.filter((x) => x.id !== id));
-  }
+  function deleteEvent(eventId) {
+  if (!user || user.role !== "Organizer") return;
+
+  const organizerSociety = (user.rollNo || "").trim().toLowerCase();
+
+  setEvents((prev) =>
+    prev.filter((event) => {
+      if (event.id !== eventId) return true;
+      const eventSociety = (event.society || "").trim().toLowerCase();
+      return eventSociety !== organizerSociety;
+    })
+  );
+}
 
   function removePass(id) {
   setPasses((prev) => prev.filter((item) => item.id !== id));

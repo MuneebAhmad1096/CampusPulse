@@ -1,19 +1,26 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { EmeraldTheme } from "../../constants/theme";
 import { useCampus } from "../../context/CampusContext";
 
 export default function Detail() {
+  const params = useLocalSearchParams();
+  const { events, passes, addPass, removePass, deleteEvent, user } = useCampus();
+
+  const currentEvent =
+    events.find((e) => String(e.id) === String(params.id)) || params;
   const { id, title, society, date, time, venue, history, goals, requirements } =
-    useLocalSearchParams();
-  const { passes, addPass, deleteEvent, user } = useCampus();
+    currentEvent;
 
   const isOrganizer = user?.role === "Organizer";
   const isOwner =
     isOrganizer &&
-    (society || "").toLowerCase() === (user?.rollNo || "").toLowerCase();
+    String(society || "").trim().toLowerCase() ===
+      String(user?.rollNo || "").trim().toLowerCase();
 
-  const claimedPass = passes.find((item) => item.id === id);
+  const claimedPass = passes.find((item) => String(item.id) === String(id));
   const isClaimed = Boolean(claimedPass);
 
   function handleClaimPass() {
@@ -23,6 +30,7 @@ export default function Detail() {
   }
 
   function handleDeleteEvent() {
+    if (!isOwner) return;
     deleteEvent(id);
     router.back();
   }
@@ -30,7 +38,8 @@ export default function Detail() {
   return (
     <SafeAreaView style={styles.container}>
       <Pressable style={styles.backButton} onPress={() => router.back()}>
-        <Text style={styles.backText}>← Go Back</Text>
+        <Ionicons name="chevron-back" size={16} color={EmeraldTheme.primary} />
+        <Text style={styles.backText}>Go Back</Text>
       </Pressable>
 
       <ScrollView
@@ -38,14 +47,30 @@ export default function Detail() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerCard}>
-          <Text style={styles.societyBadge}>{society}</Text>
+          <View style={styles.societyPill}>
+            <Text style={styles.societyBadge}>{society}</Text>
+          </View>
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.metaBox}>
-            <Text style={styles.metaText}>
-              {date} • {time}
-            </Text>
-            <Text style={styles.venueText}>{venue}</Text>
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="calendar-outline"
+                size={15}
+                color={EmeraldTheme.primary}
+              />
+              <Text style={styles.metaText}>
+                {date} • {time}
+              </Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="location-outline"
+                size={15}
+                color={EmeraldTheme.textSecondary}
+              />
+              <Text style={styles.venueText}>{venue}</Text>
+            </View>
           </View>
         </View>
 
@@ -74,24 +99,61 @@ export default function Detail() {
       {isOwner ? (
         <View style={styles.footer}>
           <Pressable style={styles.deleteButton} onPress={handleDeleteEvent}>
-            <Text style={styles.deleteButtonText}>Delete Event</Text>
+            <Ionicons
+              name="trash-outline"
+              size={18}
+              color={EmeraldTheme.danger}
+            />
+            <Text style={styles.deleteButtonText}>Delete {society} Event</Text>
           </Pressable>
         </View>
-      ) : !isOrganizer ? (
+      ) : isOrganizer ? (
         <View style={styles.footer}>
-          <Pressable
-            style={[styles.passButton, isClaimed && styles.claimedButton]}
-            onPress={handleClaimPass}
-            disabled={isClaimed}
-          >
-            <Text style={styles.passButtonText}>
-              {isClaimed
-                ? "Pass Claimed ✓ (" + claimedPass?.passId + ")"
-                : "Get Pass"}
+          <View style={styles.readOnlyBanner}>
+            <Ionicons
+              name="lock-closed-outline"
+              size={16}
+              color={EmeraldTheme.textSecondary}
+            />
+            <Text style={styles.readOnlyText}>
+              Managed by {society} Society (Read-Only)
             </Text>
-          </Pressable>
+          </View>
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.footer}>
+          {isClaimed ? (
+            <View style={styles.claimedFooterRow}>
+              <View style={styles.claimedBanner}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={EmeraldTheme.primary}
+                />
+                <Text style={styles.claimedBannerText}>
+                  {claimedPass?.passId}
+                </Text>
+              </View>
+
+              <Pressable
+                style={styles.cancelPassBtn}
+                onPress={() => removePass(id)}
+              >
+                <Text style={styles.cancelPassText}>Cancel Pass</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable style={styles.passButton} onPress={handleClaimPass}>
+              <Ionicons
+                name="ticket"
+                size={18}
+                color={EmeraldTheme.background}
+              />
+              <Text style={styles.passButtonText}>Get Digital Pass</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -99,17 +161,27 @@ export default function Detail() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0A0D14",
+    backgroundColor: EmeraldTheme.background,
   },
   backButton: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    backgroundColor: EmeraldTheme.backgroundElement,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+    marginHorizontal: 20,
+    marginTop: 12,
+    marginBottom: 14,
   },
   backText: {
-    color: "#38BDF8",
-    fontSize: 15,
-    fontWeight: "600",
+    color: EmeraldTheme.primary,
+    fontSize: 13,
+    fontWeight: "700",
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -117,56 +189,72 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerCard: {
-    backgroundColor: "#111625",
+    backgroundColor: EmeraldTheme.backgroundElement,
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: "#1F2942",
+    borderColor: EmeraldTheme.border,
+    borderLeftWidth: 4,
+    borderLeftColor: EmeraldTheme.primary,
+  },
+  societyPill: {
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(74, 222, 128, 0.12)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(74, 222, 128, 0.35)",
+    marginBottom: 10,
   },
   societyBadge: {
-    color: "#38BDF8",
-    fontSize: 12,
-    fontWeight: "700",
+    color: EmeraldTheme.text,
+    fontSize: 11,
+    fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 1,
-    marginBottom: 6,
   },
   title: {
-    color: "#F8FAFC",
+    color: EmeraldTheme.text,
     fontSize: 22,
-    fontWeight: "700",
+    fontWeight: "800",
     marginBottom: 14,
   },
   metaBox: {
     borderTopWidth: 1,
-    borderTopColor: "#1F2942",
+    borderTopColor: EmeraldTheme.border,
     paddingTop: 12,
-    gap: 4,
+    gap: 6,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
   metaText: {
-    color: "#CBD5E1",
+    color: EmeraldTheme.text,
     fontSize: 14,
     fontWeight: "500",
   },
   venueText: {
-    color: "#94A3B8",
+    color: EmeraldTheme.textSecondary,
     fontSize: 14,
   },
   sectionCard: {
-    backgroundColor: "#111625",
+    backgroundColor: EmeraldTheme.backgroundElement,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#1F2942",
+    borderColor: EmeraldTheme.border,
   },
   sectionHeading: {
-    color: "#38BDF8",
+    color: EmeraldTheme.primary,
     fontSize: 14,
     fontWeight: "700",
     marginBottom: 6,
   },
   sectionBody: {
-    color: "#CBD5E1",
+    color: EmeraldTheme.text,
     fontSize: 14,
     lineHeight: 21,
   },
@@ -174,34 +262,88 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: "#1F2942",
-    backgroundColor: "#0A0D14",
+    borderTopColor: EmeraldTheme.border,
+    backgroundColor: EmeraldTheme.background,
   },
   passButton: {
-    backgroundColor: "#0284C7",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: EmeraldTheme.accent,
     paddingVertical: 15,
     borderRadius: 12,
-    alignItems: "center",
-  },
-  claimedButton: {
-    backgroundColor: "#059669",
   },
   passButtonText: {
-    color: "#FFFFFF",
+    color: EmeraldTheme.background,
     fontSize: 16,
+    fontWeight: "800",
+  },
+  claimedFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  claimedBanner: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "rgba(74, 222, 128, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(74, 222, 128, 0.35)",
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  claimedBannerText: {
+    color: EmeraldTheme.primary,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  cancelPassBtn: {
+    backgroundColor: "rgba(248, 113, 113, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(248, 113, 113, 0.35)",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  cancelPassText: {
+    color: EmeraldTheme.danger,
+    fontSize: 13,
     fontWeight: "700",
   },
   deleteButton: {
-    backgroundColor: "#111625",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "rgba(248, 113, 113, 0.12)",
     paddingVertical: 15,
     borderRadius: 12,
-    alignItems: "center",
     borderWidth: 1,
-    borderColor: "#F87171",
+    borderColor: "rgba(248, 113, 113, 0.35)",
   },
   deleteButtonText: {
-    color: "#F87171",
+    color: EmeraldTheme.danger,
     fontSize: 16,
+    fontWeight: "700",
+  },
+  readOnlyBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: EmeraldTheme.backgroundElement,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  readOnlyText: {
+    color: EmeraldTheme.textSecondary,
+    fontSize: 13,
     fontWeight: "700",
   },
 });

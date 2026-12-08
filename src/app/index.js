@@ -1,168 +1,225 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { EmeraldTheme } from "../constants/theme";
 import { useCampus } from "../context/CampusContext";
 
-export default function Login() {
+const SOCIETIES = ["ACM", "IEEE", "EMS", "CyberSec"];
+
+export default function SignInScreen() {
+  const { loginUser } = useCampus();
+  const [role, setRole] = useState("Student");
   const [name, setName] = useState("");
   const [rollNo, setRollNo] = useState("");
-  const [role, setRole] = useState("Student");
-  const [error, setError] = useState("");
   const [password, setPassword] = useState("");
-  const [resetNotice, setResetNotice] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [selectedSociety, setSelectedSociety] = useState("ACM");
+  const [error, setError] = useState("");
 
-  const { loginUser } = useCampus();
-
-  function handleForgotPassword() {
-    if (!rollNo.trim()) {
-      setResetNotice("");
-      setError(
-        role === "Student"
-          ? "Enter your Roll Number first to reset your password."
-          : "Enter your Full Name first to reset your password."
-      );
-    } else {
-      setError("");
-      setResetNotice(
-         role === "Student"
-        ? "Reset link sent to " + rollNo.trim().toLowerCase() + "@pucit.edu.pk"
-        : "Reset link sent to " + name.trim().toLowerCase() + "@pucit.edu.pk"
-      );
+  function handleContinue() {
+    if (!name.trim()) {
+      setError("Please enter your full name.");
+      return;
     }
+
+    if (role === "Student" && !rollNo.trim()) {
+      setError("Please enter your PUCIT roll number.");
+      return;
+    }
+
+    if (!password.trim() || password.trim().length < 4) {
+      setError("Please enter a password (at least 4 characters).");
+      return;
+    }
+
+    setError("");
+    loginUser({
+      name: name.trim(),
+      role,
+      rollNo: role === "Student" ? rollNo.trim().toUpperCase() : selectedSociety,
+    });
+    router.replace("/home");
   }
 
-  function handleLogin() {
-    setResetNotice("");
-    if (!name.trim() || !rollNo.trim() || !password.trim()) {
-      setError(
-        role === "Student"
-          ? "Please enter your name, PUCIT roll number & password."
-          : "Please enter your name, society name & password."
-      );
-      return;
-    } else {
-      setError("");
-      loginUser({ name: name.trim(), rollNo: rollNo.trim().toUpperCase(), role });
-      router.replace("/home");
-    }
+  function handleForgotPassword() {
+    const identifier =
+      role === "Student"
+        ? rollNo.trim().toUpperCase() || "your university email"
+        : `${selectedSociety} society portal`;
+
+    Alert.alert(
+      "Reset Password",
+      `A password reset link has been sent to ${identifier}.`
+    );
   }
 
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.innerContainer}
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.badge}>PUCIT PORTAL</Text>
-          <Text style={styles.appTitle}>CampusPulse</Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brandBadge}>
+            <Ionicons name="pulse" size={18} color={EmeraldTheme.primary} />
+            <Text style={styles.brandBadgeText}>PUCIT CAMPUS PORTAL</Text>
+          </View>
+
+          <Text style={styles.title}>CampusPulse</Text>
           <Text style={styles.subtitle}>
-            Sign in with your PUCIT credentials
+            Discover society events, claim digital entry passes, or manage
+            campus schedules.
           </Text>
-        </View>
 
-        <View style={styles.roleRow}>
-          <Pressable
-            onPress={() => {
-              setRole("Student");
-              setRollNo("");
-              setError("");
-              setResetNotice("");
-            }}
-            style={[styles.roleTab, role === "Student" && styles.activeRoleTab]}
-          >
-            <Text
-              style={[
-                styles.roleText,
-                role === "Student" && styles.activeRoleText,
-              ]}
-            >
-              Student
-            </Text>
-          </Pressable>
+          <View style={styles.roleSwitch}>
+            {["Student", "Organizer"].map((item) => {
+              const active = role === item;
+              return (
+                <Pressable
+                  key={item}
+                  style={[styles.roleTab, active && styles.roleTabActive]}
+                  onPress={() => {
+                    setRole(item);
+                    setError("");
+                  }}
+                >
+                  <Ionicons
+                    name={
+                      item === "Student"
+                        ? "school-outline"
+                        : "shield-checkmark-outline"
+                    }
+                    size={16}
+                    color={
+                      active
+                        ? EmeraldTheme.background
+                        : EmeraldTheme.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.roleTabText,
+                      active && styles.roleTabTextActive,
+                    ]}
+                  >
+                    {item}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-          <Pressable
-            onPress={() => {
-              setRole("Organizer");
-              setRollNo("");
-              setError("");
-              setResetNotice("");
-            }}
-            style={[
-              styles.roleTab,
-              role === "Organizer" && styles.activeRoleTab,
-            ]}
-          >
-            <Text
-              style={[
-                styles.roleText,
-                role === "Organizer" && styles.activeRoleText,
-              ]}
-            >
-              Organizer
-            </Text>
-          </Pressable>
-        </View>
+          <View style={styles.card}>
+            <View style={styles.formGroup}>
+              <Text style={styles.label}>Full Name</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g., Muneeb Ahmad"
+                placeholderTextColor={EmeraldTheme.textSecondary}
+                value={name}
+                onChangeText={setName}
+              />
+            </View>
 
-        <View style={styles.formCard}>
-          <Text style={styles.label}>Full Name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Full Name"
-            placeholderTextColor="#64748B"
-            autoCapitalize="words"
-            value={name}
-            onChangeText={setName}
-          />
+            {role === "Student" ? (
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>University Roll Number</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g., BSEF24M012"
+                  placeholderTextColor={EmeraldTheme.textSecondary}
+                  autoCapitalize="characters"
+                  value={rollNo}
+                  onChangeText={setRollNo}
+                />
+              </View>
+            ) : (
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Select Organizing Society</Text>
+                <View style={styles.societyGrid}>
+                  {SOCIETIES.map((soc) => {
+                    const selected = selectedSociety === soc;
+                    return (
+                      <Pressable
+                        key={soc}
+                        style={[
+                          styles.societyChip,
+                          selected && styles.societyChipActive,
+                        ]}
+                        onPress={() => setSelectedSociety(soc)}
+                      >
+                        <Text
+                          style={[
+                            styles.societyChipText,
+                            selected && styles.societyChipTextActive,
+                          ]}
+                        >
+                          {soc}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
 
-          <Text style={styles.label}>
-            {role === "Student" ? "Roll Number" : "Society Name"}
-          </Text>
-          <TextInput
-            style={styles.input}
-            placeholder={
-              role === "Student"
-                ? "e.g. BSEF24M000"
-                : "e.g. EMS, ACM, IEEE, CyberSec"
-            }
-            placeholderTextColor="#64748B"
-            autoCapitalize="characters"
-            value={rollNo}
-            onChangeText={setRollNo}
-          />
+            <View style={styles.formGroup}>
+              <View style={styles.passwordLabelRow}>
+                <Text style={styles.labelNoMargin}>Password</Text>
+                <Pressable onPress={handleForgotPassword}>
+                  <Text style={styles.forgotText}>Forgot Password?</Text>
+                </Pressable>
+              </View>
 
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter password"
-            placeholderTextColor="#64748B"
-            secureTextEntry={true}
-            value={password}
-            onChangeText={setPassword}
-          />
+              <View style={styles.passwordBox}>
+                <TextInput
+                  style={styles.passwordInput}
+                  placeholder="Enter your password"
+                  placeholderTextColor={EmeraldTheme.textSecondary}
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <Pressable
+                  style={styles.eyeBtn}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                >
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={19}
+                    color={EmeraldTheme.textSecondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
 
-          <Pressable style={styles.forgotBtn} onPress={handleForgotPassword}>
-            <Text style={styles.forgotText}>Forgot Password?</Text>
-          </Pressable>
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-          {resetNotice ? (
-            <Text style={styles.noticeText}>{resetNotice}</Text>
-          ) : null}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-          <Pressable style={styles.submitButton} onPress={handleLogin}>
-            <Text style={styles.submitButtonText}>Continue to CampusPulse</Text>
-          </Pressable>
-        </View>
+            <Pressable style={styles.submitBtn} onPress={handleContinue}>
+              <Text style={styles.submitBtnText}>Continue as {role}</Text>
+              <Ionicons
+                name="arrow-forward"
+                size={18}
+                color={EmeraldTheme.background}
+              />
+            </Pressable>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -171,116 +228,182 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0A0D14",
+    backgroundColor: EmeraldTheme.background,
   },
-  innerContainer: {
+  flex: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 20,
+    padding: 22,
   },
-  header: {
-    marginBottom: 24,
+  brandBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    backgroundColor: "rgba(74, 222, 128, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(74, 222, 128, 0.35)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginBottom: 14,
   },
-  badge: {
-    color: "#38BDF8",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  appTitle: {
-    fontSize: 32,
+  brandBadgeText: {
+    color: EmeraldTheme.primary,
+    fontSize: 11,
     fontWeight: "800",
-    color: "#F8FAFC",
-    letterSpacing: -0.5,
+    letterSpacing: 1,
+  },
+  title: {
+    fontSize: 34,
+    fontWeight: "800",
+    color: EmeraldTheme.text,
+    letterSpacing: -0.8,
   },
   subtitle: {
     fontSize: 14,
-    color: "#94A3B8",
-    marginTop: 4,
+    color: EmeraldTheme.textSecondary,
+    lineHeight: 20,
+    marginTop: 6,
+    marginBottom: 24,
   },
-  roleRow: {
+  roleSwitch: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 16,
+    backgroundColor: EmeraldTheme.backgroundElement,
+    borderRadius: 14,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+    marginBottom: 18,
   },
   roleTab: {
     flex: 1,
-    backgroundColor: "#161D2F",
-    paddingVertical: 12,
-    borderRadius: 12,
+    flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#1F2942",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 10,
   },
-  activeRoleTab: {
-    backgroundColor: "#0284C7",
-    borderColor: "#38BDF8",
+  roleTabActive: {
+    backgroundColor: EmeraldTheme.primary,
   },
-  roleText: {
+  roleTabText: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#94A3B8",
+    fontWeight: "700",
+    color: EmeraldTheme.textSecondary,
   },
-  activeRoleText: {
-    color: "#FFFFFF",
+  roleTabTextActive: {
+    color: EmeraldTheme.background,
   },
-  formCard: {
-    backgroundColor: "#111625",
-    borderRadius: 16,
-    padding: 20,
+  card: {
+    backgroundColor: EmeraldTheme.backgroundElement,
+    borderRadius: 18,
+    padding: 18,
     borderWidth: 1,
-    borderColor: "#1F2942",
+    borderColor: EmeraldTheme.border,
   },
-  label: {
-    color: "#CBD5E1",
-    fontSize: 13,
-    fontWeight: "600",
-    marginBottom: 6,
-  },
-  input: {
-    backgroundColor: "#0A0D14",
-    borderWidth: 1,
-    borderColor: "#1F2942",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    height: 48,
-    color: "#F8FAFC",
-    fontSize: 15,
+  formGroup: {
     marginBottom: 16,
   },
-  forgotBtn: {
-    alignSelf: "flex-end",
-    marginTop: -6,
-    marginBottom: 14,
-  },
-  forgotText: {
-    color: "#38BDF8",
+  label: {
     fontSize: 13,
     fontWeight: "600",
+    color: EmeraldTheme.text,
+    marginBottom: 8,
   },
-  noticeText: {
-    color: "#34D399",
+  labelNoMargin: {
     fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 14,
+    fontWeight: "600",
+    color: EmeraldTheme.text,
+  },
+  passwordLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  forgotText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: EmeraldTheme.primary,
+  },
+  input: {
+    backgroundColor: EmeraldTheme.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+    paddingHorizontal: 14,
+    height: 48,
+    fontSize: 15,
+    color: EmeraldTheme.text,
+  },
+  passwordBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: EmeraldTheme.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+    paddingLeft: 14,
+    paddingRight: 8,
+    height: 48,
+  },
+  passwordInput: {
+    flex: 1,
+    fontSize: 15,
+    color: EmeraldTheme.text,
+  },
+  eyeBtn: {
+    padding: 6,
+  },
+  societyGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  societyChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: EmeraldTheme.background,
+    borderWidth: 1,
+    borderColor: EmeraldTheme.border,
+  },
+  societyChipActive: {
+    backgroundColor: "rgba(74, 222, 128, 0.14)",
+    borderColor: EmeraldTheme.primary,
+  },
+  societyChipText: {
+    color: EmeraldTheme.textSecondary,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  societyChipTextActive: {
+    color: EmeraldTheme.primary,
   },
   errorText: {
-    color: "#F87171",
+    color: EmeraldTheme.danger,
     fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 14,
+    fontWeight: "600",
+    marginBottom: 12,
   },
-  submitButton: {
-    backgroundColor: "#0284C7",
-    paddingVertical: 15,
-    borderRadius: 12,
+  submitBtn: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: EmeraldTheme.accent,
+    borderRadius: 12,
+    paddingVertical: 14,
     marginTop: 4,
   },
-  submitButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
+  submitBtnText: {
+    color: EmeraldTheme.background,
+    fontSize: 15,
+    fontWeight: "800",
   },
 });
