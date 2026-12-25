@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -19,46 +20,67 @@ import { useCampus } from "../context/CampusContext";
 const SOCIETIES = ["ACM", "IEEE", "EMS", "CyberSec"];
 
 export default function SignInScreen() {
-  const { loginUser } = useCampus();
+  const { loginUser, signUpUser } = useCampus();
+  const [isSignUp, setIsSignUp] = useState(false);
   const [role, setRole] = useState("Student");
+  const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [rollNo, setRollNo] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [selectedSociety, setSelectedSociety] = useState("ACM");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleContinue() {
-    if (!name.trim()) {
-      setError("Please enter your full name.");
+  async function handleContinue() {
+    if (!email.trim() || !email.includes("@")) {
+      setError("Please enter a valid email address.");
       return;
     }
 
-    if (role === "Student" && !rollNo.trim()) {
-      setError("Please enter your PUCIT roll number.");
+    if (!password.trim() || password.trim().length < 6) {
+      setError("Password must be at least 6 characters.");
       return;
     }
 
-    if (!password.trim() || password.trim().length < 4) {
-      setError("Please enter a password (at least 4 characters).");
-      return;
+    if (isSignUp) {
+      if (!name.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+
+      if (role === "Student" && !rollNo.trim()) {
+        setError("Please enter your PUCIT roll number.");
+        return;
+      }
     }
 
     setError("");
-    loginUser({
-      name: name.trim(),
-      role,
-      rollNo: role === "Student" ? rollNo.trim().toUpperCase() : selectedSociety,
-    });
+    setSubmitting(true);
+
+    const result = isSignUp
+      ? await signUpUser({
+          email,
+          password,
+          name,
+          rollNo:
+            role === "Student" ? rollNo.trim().toUpperCase() : selectedSociety,
+          role,
+        })
+      : await loginUser({ email, password });
+
+    setSubmitting(false);
+
+    if (result?.error) {
+      setError(result.error.message || "Authentication failed. Try again.");
+      return;
+    }
+
     router.replace("/home");
   }
 
   function handleForgotPassword() {
-    const identifier =
-      role === "Student"
-        ? rollNo.trim().toUpperCase() || "your university email"
-        : `${selectedSociety} society portal`;
-
+    const identifier = email.trim() || "your university email";
     Alert.alert(
       "Reset Password",
       `A password reset link has been sent to ${identifier}.`
@@ -82,114 +104,138 @@ export default function SignInScreen() {
 
           <Text style={styles.title}>CampusPulse</Text>
           <Text style={styles.subtitle}>
-            Discover society events, claim digital entry passes, or manage
-            campus schedules.
+            {isSignUp
+              ? "Create your account to claim passes or manage society events."
+              : "Sign in to discover society events and access your digital passes."}
           </Text>
 
-          <View style={styles.roleSwitch}>
-            {["Student", "Organizer"].map((item) => {
-              const active = role === item;
-              return (
-                <Pressable
-                  key={item}
-                  style={[styles.roleTab, active && styles.roleTabActive]}
-                  onPress={() => {
-                    setRole(item);
-                    setError("");
-                  }}
-                >
-                  <Ionicons
-                    name={
-                      item === "Student"
-                        ? "school-outline"
-                        : "shield-checkmark-outline"
-                    }
-                    size={16}
-                    color={
-                      active
-                        ? EmeraldTheme.background
-                        : EmeraldTheme.textSecondary
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.roleTabText,
-                      active && styles.roleTabTextActive,
-                    ]}
+          {isSignUp && (
+            <View style={styles.roleSwitch}>
+              {["Student", "Organizer"].map((item) => {
+                const active = role === item;
+                return (
+                  <Pressable
+                    key={item}
+                    style={[styles.roleTab, active && styles.roleTabActive]}
+                    onPress={() => {
+                      setRole(item);
+                      setError("");
+                    }}
                   >
-                    {item}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <Ionicons
+                      name={
+                        item === "Student"
+                          ? "school-outline"
+                          : "shield-checkmark-outline"
+                      }
+                      size={16}
+                      color={
+                        active
+                          ? EmeraldTheme.background
+                          : EmeraldTheme.textSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.roleTabText,
+                        active && styles.roleTabTextActive,
+                      ]}
+                    >
+                      {item}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
           <View style={styles.card}>
             <View style={styles.formGroup}>
-              <Text style={styles.label}>Full Name</Text>
+              <Text style={styles.label}>Email Address</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g., Muneeb Ahmad"
+                placeholder="e.g., bsef24m012@pucit.edu.pk"
                 placeholderTextColor={EmeraldTheme.textSecondary}
-                value={name}
-                onChangeText={setName}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                onChangeText={setEmail}
               />
             </View>
 
-            {role === "Student" ? (
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>University Roll Number</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g., BSEF24M012"
-                  placeholderTextColor={EmeraldTheme.textSecondary}
-                  autoCapitalize="characters"
-                  value={rollNo}
-                  onChangeText={setRollNo}
-                />
-              </View>
-            ) : (
-              <View style={styles.formGroup}>
-                <Text style={styles.label}>Select Organizing Society</Text>
-                <View style={styles.societyGrid}>
-                  {SOCIETIES.map((soc) => {
-                    const selected = selectedSociety === soc;
-                    return (
-                      <Pressable
-                        key={soc}
-                        style={[
-                          styles.societyChip,
-                          selected && styles.societyChipActive,
-                        ]}
-                        onPress={() => setSelectedSociety(soc)}
-                      >
-                        <Text
-                          style={[
-                            styles.societyChipText,
-                            selected && styles.societyChipTextActive,
-                          ]}
-                        >
-                          {soc}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+            {isSignUp && (
+              <>
+                <View style={styles.formGroup}>
+                  <Text style={styles.label}>Full Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g., Muneeb Ahmad"
+                    placeholderTextColor={EmeraldTheme.textSecondary}
+                    value={name}
+                    onChangeText={setName}
+                  />
                 </View>
-              </View>
+
+                {role === "Student" ? (
+                  <View style={styles.formGroup}>
+                    <Text style={styles.label}>University Roll Number</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="e.g., BSEF24M012"
+                      placeholderTextColor={EmeraldTheme.textSecondary}
+                      autoCapitalize="characters"
+                      value={rollNo}
+                      onChangeText={setRollNo}
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.formGroup}>
+                    <Text style={styles.label}>Select Organizing Society</Text>
+                    <View style={styles.societyGrid}>
+                      {SOCIETIES.map((soc) => {
+                        const selected = selectedSociety === soc;
+                        return (
+                          <Pressable
+                            key={soc}
+                            style={[
+                              styles.societyChip,
+                              selected && styles.societyChipActive,
+                            ]}
+                            onPress={() => setSelectedSociety(soc)}
+                          >
+                            <Text
+                              style={[
+                                styles.societyChipText,
+                                selected && styles.societyChipTextActive,
+                              ]}
+                            >
+                              {soc}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+              </>
             )}
 
             <View style={styles.formGroup}>
               <View style={styles.passwordLabelRow}>
                 <Text style={styles.labelNoMargin}>Password</Text>
-                <Pressable onPress={handleForgotPassword}>
-                  <Text style={styles.forgotText}>Forgot Password?</Text>
-                </Pressable>
+                {!isSignUp && (
+                  <Pressable onPress={handleForgotPassword}>
+                    <Text style={styles.forgotText}>Forgot Password?</Text>
+                  </Pressable>
+                )}
               </View>
 
               <View style={styles.passwordBox}>
                 <TextInput
                   style={styles.passwordInput}
-                  placeholder="Enter your password"
+                  placeholder={
+                    isSignUp ? "Create a password (min 6 chars)" : "Enter your password"
+                  }
                   placeholderTextColor={EmeraldTheme.textSecondary}
                   secureTextEntry={!showPassword}
                   value={password}
@@ -210,13 +256,42 @@ export default function SignInScreen() {
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <Pressable style={styles.submitBtn} onPress={handleContinue}>
-              <Text style={styles.submitBtnText}>Continue as {role}</Text>
-              <Ionicons
-                name="arrow-forward"
-                size={18}
-                color={EmeraldTheme.background}
-              />
+            <Pressable
+              style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+              onPress={handleContinue}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <ActivityIndicator color={EmeraldTheme.background} />
+              ) : (
+                <>
+                  <Text style={styles.submitBtnText}>
+                    {isSignUp ? `Create ${role} Account` : "Sign In"}
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward"
+                    size={18}
+                    color={EmeraldTheme.background}
+                  />
+                </>
+              )}
+            </Pressable>
+
+            <Pressable
+              style={styles.toggleBtn}
+              onPress={() => {
+                setIsSignUp((prev) => !prev);
+                setError("");
+              }}
+            >
+              <Text style={styles.toggleText}>
+                {isSignUp
+                  ? "Already have an account? "
+                  : "Don't have an account? "}
+                <Text style={styles.toggleTextHighlight}>
+                  {isSignUp ? "Sign In" : "Create Account"}
+                </Text>
+              </Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -405,5 +480,17 @@ const styles = StyleSheet.create({
     color: EmeraldTheme.background,
     fontSize: 15,
     fontWeight: "800",
+  },
+  toggleBtn: {
+    marginTop: 16,
+    alignItems: "center",
+  },
+  toggleText: {
+    color: EmeraldTheme.textSecondary,
+    fontSize: 13,
+  },
+  toggleTextHighlight: {
+    color: EmeraldTheme.primary,
+    fontWeight: "700",
   },
 });

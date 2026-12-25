@@ -1,123 +1,237 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
 
-const CampusContext = createContext();
+const CampusContext = createContext(null);
 
-const initialEvents = [
-  {
-    id: "1",
-    title: "ACM Speed Programming Contest",
-    society: "ACM",
-    date: "15-06-2026",
-    time: "12:00 PM",
-    venue: "New Seminar Hall Old Campus PUCIT",
-    history:
-      "Hosted annually at PUCIT since 2012, the ACM Speed Programming Challenge is the department's flagship competitive coding tradition, preparing students for regional ICPC qualifiers.",
-    goals:
-      "Sharpen algorithmic thinking, optimize time and space complexity under strict 3-hour pressure, and build teamwork across C++, Python, and Java problem sets.",
-    requirements:
-      "Open to teams of 1–3 BSSE, BSCS, and BSIT students. Bring your valid PUCIT student ID card; lab workstations and compilers are provided on-site.",
-  },
-  {
-    id: "2",
-    title: "IEEE Robotics Workshop",
-    society: "IEEE",
-    date: "09-11-2026",
-    time: "09:00 AM",
-    venue: "New Campus PUCIT",
-    history:
-      "Organized by the IEEE PUCIT Student Branch, this hands-on engineering series connects theoretical classroom coursework with practical hardware, IoT, and modern software architectures.",
-    goals:
-      "Walk away with a working prototype, learn industry debugging workflows, and connect directly with senior mentors and visiting tech leads.",
-    requirements:
-      "Open to all semesters with zero prior hardware experience required. Bring a charged laptop with VS Code installed and your university registration card.",
-  },
-  {
-    id: "3",
-    title: "EMS Annual Welcome Dinner",
-    society: "EMS",
-    date: "29-11-2026",
-    time: "07:00 PM",
-    venue: "Old Campus PUCIT",
-    history:
-      "EMS has curated PUCIT's signature cultural evenings and welcome ceremonies for over a decade, bringing faculty, alumni, and students from both Old and New Campuses together.",
-    goals:
-      "Celebrate semester milestones, foster cross-batch networking beyond lecture halls, and enjoy live student performances, trivia, and a full dinner.",
-    requirements:
-      "Exclusive to enrolled PUCIT students and invited alumni. Digital pass verification and original university ID card are mandatory at the venue gate.",
-  },
-  {
-    id: "4",
-    title: "CyberSec CTF Qualifier",
-    society: "CyberSec",
-    date: "12-12-2026",
-    time: "01:00 PM",
-    venue: "New Campus PUCIT",
-    history:
-      "Launched by PUCIT's information security enthusiasts, the CyberSec CTF simulates real-world defensive and offensive security scenarios in a safe sandboxed environment.",
-    goals:
-      "Master foundational web exploitation, reverse engineering, cryptography, and binary analysis while competing on a live real-time leaderboard.",
-    requirements:
-      "Open to solo participants or duos from any semester. Bring a laptop capable of running Kali Linux or a browser-based terminal environment.",
-  },
-];
-
-export default function CampusProvider({ children }) {
+export function CampusProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [events, setEvents] = useState([]);
   const [passes, setPasses] = useState([]);
-  const [events, setEvents] = useState(initialEvents);
+  const [loading, setLoading] = useState(false);
 
-  function loginUser(userData) {
-    setUser(userData);
+  // Load all events from Supabase on app start
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  // Load student's passes whenever user logs in
+  useEffect(() => {
+    if (user?.role === "Student" && user?.rollNo) {
+      fetchPasses(user.rollNo);
+    } else {
+      setPasses([]);
+    }
+  }, [user]);
+
+  async function fetchEvents() {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("events")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      setEvents(data);
+    }
+    setLoading(false);
   }
 
-  function logoutUser() {
-    setUser(null);
+  async function fetchPasses(rollNo) {
+    const { data, error } = await supabase
+      .from("passes")
+      .select("*")
+      .eq("student_roll_no", rollNo.trim().toUpperCase())
+      .order("claimed_at", { ascending: false });
+
+    if (!error && data) {
+      setPasses(
+        data.map((p) => ({
+          ...p,
+          id: p.event_id,
+          passId: p.pass_id,
+        }))
+      );
+    }
   }
 
-  function addPass(event) {
-    if (passes.some((item) => item.id === event.id)) return false;
-    const newPass = {
-      ...event,
-      passId: "PUCIT-" + event.id + "-" + (user?.rollNo || "PUCIT"),
+  async function signUpUser({ email, password, name, rollNo, role }) {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanRoll = rollNo.trim().toUpperCase();
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: {
+          name: name.trim(),
+          roll_no: cleanRoll,
+          role,
+        },
+      },
+    });
+
+    if (error) return { error };
+
+    if (data.user) {
+      await supabase.from("users").upsert([
+        {
+          id: data.user.id,
+          email: cleanEmail,
+          name: name.trim(),
+          roll_no: cleanRoll,
+          role,
+        },
+      ]);
+
+      setUser({
+        id: data.user.id,
+        email: cleanEmail,
+        name: name.trim(),
+        rollNo: cleanRoll,
+        role,
+      });
+    }
+
+    return { data, error: null };
+  }
+
+  async function loginUser({ email, password }) {
+    const cleanEmail = email.trim().toLowerCase();
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+
+    if (error) return { error };
+
+    const { data: profile } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", data.user.id)
+      .single();
+
+    const meta = data.user.user_metadata || {};
+    const loggedInUser = {
+      id: data.user.id,
+      email: data.user.email,
+      name: profile?.name || meta.name || "User",
+      rollNo: profile?.roll_no || meta.roll_no || "",
+      role: profile?.role || meta.role || "Student",
     };
-    setPasses((prev) => [newPass, ...prev]);
-    return true;
+
+    setUser(loggedInUser);
+    return { data: loggedInUser, error: null };
   }
 
-  function addEvent(newEvent) {
-    const dummyEvent = { id: Date.now().toString(), ...newEvent };
-    setEvents((prev) => [dummyEvent, ...prev]);
+  async function logoutUser() {
+    await supabase.auth.signOut();
+    setUser(null);
+    setPasses([]);
   }
 
-  function deleteEvent(eventId) {
-  if (!user || user.role !== "Organizer") return;
+  async function addEvent(newEvent) {
+    const payload = {
+      title: newEvent.title,
+      society: newEvent.society,
+      date: newEvent.date,
+      time: newEvent.time,
+      venue: newEvent.venue,
+      history: newEvent.history || "",
+      goals: newEvent.goals || "",
+      requirements: newEvent.requirements || "",
+      created_by: user?.name || user?.rollNo || "Organizer",
+    };
 
-  const organizerSociety = (user.rollNo || "").trim().toLowerCase();
+    const { data, error } = await supabase
+      .from("events")
+      .insert([payload])
+      .select()
+      .single();
 
-  setEvents((prev) =>
-    prev.filter((event) => {
-      if (event.id !== eventId) return true;
-      const eventSociety = (event.society || "").trim().toLowerCase();
-      return eventSociety !== organizerSociety;
-    })
-  );
-}
+    if (!error && data) {
+      setEvents((prev) => [data, ...prev]);
+    }
+    return { data, error };
+  }
 
-  function removePass(id) {
-  setPasses((prev) => prev.filter((item) => item.id !== id));
-}
+  async function deleteEvent(eventId) {
+    if (!user || user.role !== "Organizer") return;
+
+    const target = events.find((e) => String(e.id) === String(eventId));
+    if (!target) return;
+
+    const organizerSociety = (user.rollNo || "").trim().toLowerCase();
+    const eventSociety = (target.society || "").trim().toLowerCase();
+    if (organizerSociety !== eventSociety) return;
+
+    const { error } = await supabase.from("events").delete().eq("id", eventId);
+    if (!error) {
+      setEvents((prev) => prev.filter((e) => String(e.id) !== String(eventId)));
+    }
+  }
+
+  async function addPass(eventItem) {
+    if (!user?.rollNo) return;
+
+    const passCode = `CP-${eventItem.society.toUpperCase().slice(0, 3)}-${Math.floor(
+      1000 + Math.random() * 9000
+    )}`;
+
+    const payload = {
+      pass_id: passCode,
+      event_id: eventItem.id,
+      student_roll_no: user.rollNo.trim().toUpperCase(),
+      student_name: user.name || "Student",
+      title: eventItem.title,
+      society: eventItem.society,
+      date: eventItem.date,
+      time: eventItem.time,
+      venue: eventItem.venue,
+    };
+
+    const { data, error } = await supabase
+      .from("passes")
+      .insert([payload])
+      .select()
+      .single();
+
+    if (!error && data) {
+      setPasses((prev) => [
+        { ...data, id: data.event_id, passId: data.pass_id },
+        ...prev,
+      ]);
+    }
+  }
+
+  async function removePass(eventId) {
+    if (!user?.rollNo) return;
+
+    const { error } = await supabase
+      .from("passes")
+      .delete()
+      .eq("event_id", eventId)
+      .eq("student_roll_no", user.rollNo.trim().toUpperCase());
+
+    if (!error) {
+      setPasses((prev) => prev.filter((p) => String(p.id) !== String(eventId)));
+    }
+  }
 
   return (
     <CampusContext.Provider
       value={{
         user,
-        passes,
         events,
+        passes,
+        loading,
+        fetchEvents,
+        signUpUser,
         loginUser,
         logoutUser,
-        addPass,
         addEvent,
         deleteEvent,
+        addPass,
         removePass,
       }}
     >

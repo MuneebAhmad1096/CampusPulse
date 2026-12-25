@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import CampusProvider from "../context/CampusContext";
+import { CampusProvider } from "../context/CampusContext";
 
 export default function RootLayout() {
   return (
